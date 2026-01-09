@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Document</title>
+</head>
+
+<body>
+  <script>
+    // 防抖函数 指定时间内多次触发重新计时
+    const debounce = (fn, delay) => {
+      let timer = null
+      return function (...args) {
+        // args 的作用：
+        // 1. ...args 是 ES6 剩余参数语法，收集所有传入的参数
+        // 2. args 是一个数组，包含调用时传入的所有参数
+        // 3. 例如：fn(1, 2, 3) => args = [1, 2, 3]
+        //    例如：fn('hello') => args = ['hello']
+        //    例如：fn() => args = []
+
+        console.log('接收到的参数数组:', args)
+        console.log('展开参数:', ...args)
+
+        if (timer) {
+          clearTimeout(timer)
+          timer = null
+        }
+        timer = setTimeout(() => {
+          // fn.apply(this, args) 的作用：
+          // 将 args 数组展开，作为参数传递给原始函数 fn
+          // 例如：args = [1, 2, 3] => fn(1, 2, 3)
+          fn.apply(this, args)
+          timer = null
+        }, delay)
+      }
+    }
+
+    // 示例1：无参数的防抖函数
+    // const fn1 = debounce(() => {
+    //   console.log('debounce - 无参数')
+    // }, 2000)
+
+    // 示例2：带参数的防抖函数
+    // const fn2 = debounce((name, age) => {
+    //   console.log('debounce - 参数:', name, age)
+    // }, 2000)
+
+    // 示例3：多个参数的防抖函数
+    // const fn3 = debounce((a, b, c) => {
+    //   console.log('debounce - 多个参数:', a, b, c)
+    // }, 2000)
+
+    // console.log('=== 示例1：无参数调用 ===')
+    // fn1()
+    // fn1()
+    // fn1()
+
+    // console.log('=== 示例2：带参数调用 ===')
+    // fn2('张三', 25)
+    // fn2('李四', 30)
+    // fn2('王五', 28)  // 只有最后一次调用会执行，参数是 ('王五', 28)
+
+    // console.log('=== 示例3：多个参数调用 ===')
+    // fn3(1, 2, 3)
+    // fn3(4, 5, 6)
+    // fn3(7, 8, 9)  // 只有最后一次调用会执行，参数是 (7, 8, 9)
+
+
+    // 节流函数：在指定时间内，无论触发多少次，只执行一次
+    // 参数说明：
+    //   fn: 要节流的函数
+    //   delay: 节流间隔时间（毫秒），默认200ms
+    //   options: 配置对象
+    //     leading: 是否在开始时立即执行（第一次调用），默认true
+    //     trailing: 是否在结束时执行（最后一次调用），默认true
+    const throttle = (fn, delay = 200, { leading = true, trailing = true } = {}) => {
+      let timer = null;  // 定时器，用于延迟执行
+      let last = 0;      // 上次执行的时间戳，初始为0表示从未执行过
+
+      return function (...args) {
+        const now = Date.now();  // 当前时间戳
+        
+        // 如果禁用第一次执行（leading=false）且从未执行过（last=0）
+        // 将last设置为当前时间，这样remain计算会正确，但不会立即执行
+        if (!leading && !last) {
+          last = now;
+        }
+        
+        // 计算剩余时间：距离上次执行还差多少时间
+        // remain = delay - (now - last)
+        // 例如：delay=200, last=1000, now=1100 => remain = 200 - 100 = 100
+        // 例如：delay=200, last=1000, now=1200 => remain = 200 - 200 = 0
+        // 例如：delay=200, last=1000, now=1300 => remain = 200 - 300 = -100
+        const remain = delay - (now - last);
+
+        // 情况1：可以立即执行
+        // remain <= 0: 已经超过了节流间隔时间，可以立即执行
+        // remain > delay: 这种情况理论上不应该发生，但可能是系统时间被调整了
+        if (remain <= 0 || remain > delay) {
+          // 清除可能存在的定时器
+          if (timer) {
+            clearTimeout(timer);
+            timer = null;
+          }
+          // 更新上次执行时间
+          last = now;
+          // 立即执行函数
+          fn.apply(this, args);
+        }
+        // 情况2：还不能立即执行，但需要预订尾部执行
+        // trailing=true: 允许在时间间隔结束时执行
+        // !timer: 还没有预订定时器（避免重复预订）
+        else if (trailing && !timer) {
+          // 预订一个定时器，在剩余时间后执行
+          timer = setTimeout(() => {
+            // 更新last：
+            // - 如果leading=true，设置为当前时间（正常情况）
+            // - 如果leading=false，设置为0（表示下次调用时重新计算）
+            last = leading ? Date.now() : 0;
+            timer = null;
+            // 执行函数
+            fn.apply(this, args);
+          }, remain);
+        }
+        // 情况3：remain > 0 且 (trailing=false 或 timer已存在)
+        // 这种情况下什么都不做，直接忽略本次调用
+      };
+    };
+
+    // ========== 示例演示 ==========
+    
+    // 示例1：默认配置（leading=true, trailing=true）
+    // 行为：第一次立即执行，之后在时间间隔内只执行最后一次
+    console.log('=== 示例1：默认配置（leading=true, trailing=true）===');
+    const fn1 = throttle((count) => {
+      console.log(`执行 - 第${count}次调用`);
+    }, 1000);
+    
+    // 模拟快速连续调用
+    fn1(1);  // 立即执行
+    setTimeout(() => fn1(2), 200);   // 预订执行
+    setTimeout(() => fn1(3), 400);   // 更新预订
+    setTimeout(() => fn1(4), 600);   // 更新预订
+    setTimeout(() => fn1(5), 800);   // 更新预订
+    // 结果：第1次立即执行，第5次在1000ms后执行
+    
+    // 示例2：只执行第一次（leading=true, trailing=false）
+    console.log('=== 示例2：只执行第一次（leading=true, trailing=false）===');
+    const fn2 = throttle((count) => {
+      console.log(`执行 - 第${count}次调用`);
+    }, 1000, { leading: true, trailing: false });
+    
+    setTimeout(() => {
+      fn2(1);  // 立即执行
+      setTimeout(() => fn2(2), 200);
+      setTimeout(() => fn2(3), 400);
+      setTimeout(() => fn2(4), 600);
+      // 结果：只有第1次执行，后续调用被忽略
+    }, 2000);
+    
+    // 示例3：只执行最后一次（leading=false, trailing=true）
+    console.log('=== 示例3：只执行最后一次（leading=false, trailing=true）===');
+    const fn3 = throttle((count) => {
+      console.log(`执行 - 第${count}次调用`);
+    }, 1000, { leading: false, trailing: true });
+    
+    setTimeout(() => {
+      fn3(1);  // 不立即执行，预订
+      setTimeout(() => fn3(2), 200);   // 更新预订
+      setTimeout(() => fn3(3), 400);   // 更新预订
+      setTimeout(() => fn3(4), 600);   // 更新预订
+      // 结果：第1次不执行，第4次在1000ms后执行
+    }, 4000);
+    
+    // 示例4：都不执行（leading=false, trailing=false）
+    // 这种情况实际上会阻止所有执行，通常不推荐使用
+    console.log('=== 示例4：都不执行（leading=false, trailing=false）===');
+    const fn4 = throttle((count) => {
+      console.log(`执行 - 第${count}次调用`);
+    }, 1000, { leading: false, trailing: false });
+    
+    setTimeout(() => {
+      fn4(1);
+      setTimeout(() => fn4(2), 200);
+      setTimeout(() => fn4(3), 400);
+      // 结果：所有调用都被忽略
+    }, 6000);
+
+    // 节流函数：在指定时间内，无论触发多少次，只执行一次
+    const throttles = (fn,dealty,options) => {
+      // 拿出判断首次执行 以及是否需要 尾执行的参数
+      const {leading = true, trailing = true} = options
+      let timer = null
+      let last = 0
+    
+      // ⭐ 关键：return 的 function 中的 this 指向谁？
+      // 
+      // this 的指向取决于如何调用返回的函数：
+      // 1. 作为普通函数调用：this 指向全局对象（浏览器中是 window，严格模式下是 undefined）
+      // 2. 作为对象方法调用：this 指向调用该方法的对象
+      // 3. 使用 call/apply/bind：this 指向绑定的对象
+      //
+      // fn.apply(this, args) 的作用：
+      // - 将返回函数的 this 传递给原始函数 fn
+      // - 这样原始函数 fn 的 this 指向就能保持和调用方式一致
+      return function(...args) {
+        // 这里的 this 是动态的，取决于调用方式
+        console.log('返回函数中的 this:', this);
+        
+        const now = Date.now()
+        // 如果首次不执行，并且是第一次执行 需要初始化last
+        if(!leading && !last) {
+          last = now
+        }
+
+        // 剩余时间
+        const remain = dealty - (now - last)
+        // 时间达到立即执行
+        if (remain <= 0) {
+          if (timer) {
+            clearTimeout(timer)
+            timer = null
+          }
+          last = now
+          // ⭐ 使用 apply 传递 this，保持原始函数的 this 指向
+          fn.apply(this, args)
+        }
+        // 到达remain时间执行
+        else if (trailing && !timer) {
+          timer = setTimeout(() => {
+            last = leading ? Date.now() : 0
+            timer = null
+            // ⭐ 注意：setTimeout 回调中的 this 需要特殊处理
+            // 这里直接使用外层的 this，因为使用的是普通 function，不是箭头函数
+            fn.apply(this, args)
+          }, remain)
+        }
+      }
+    }
+
+    // ========== this 指向示例演示 ==========
+    
+    console.log('=== this 指向示例 ===');
+    
+    // 示例1：作为普通函数调用，this 指向全局对象（浏览器中是 window）
+    const throttledFn1 = throttles(function(count) {
+      console.log('this === window:', this === window);
+      console.log('this:', this);
+    }, 1000, { leading: true, trailing: false });
+    
+    // throttledFn1(1);  // this 指向 window
+    
+    // 示例2：作为对象方法调用，this 指向该对象
+    const obj = {
+      name: '我的对象',
+      count: 0,
+      // 使用节流函数包装方法
+      increment: throttles(function(step) {
+        // 这里的 this 指向 obj
+        console.log('this === obj:', this === obj);
+        console.log('this.name:', this.name);
+        this.count += step;
+        console.log('this.count:', this.count);
+      }, 1000, { leading: true, trailing: false })
+    };
+    
+    // obj.increment(1);  // this 指向 obj
+    // obj.increment(2);  // this 指向 obj
+    
+    // 示例3：使用 call/apply 改变 this 指向
+    const throttledFn3 = throttles(function(value) {
+      console.log('this:', this);
+      console.log('this.value:', this.value);
+    }, 1000, { leading: true, trailing: false });
+    
+    const customObj = { value: '自定义对象' };
+    // throttledFn3.call(customObj, 'test');  // this 指向 customObj
+    
+    // 示例4：事件处理函数中的 this（通常指向触发事件的元素）
+    const button = document.createElement('button');
+    button.textContent = '点击我';
+    button.onclick = throttles(function(event) {
+      // 在事件处理中，this 通常指向触发事件的元素（button）
+      console.log('this === button:', this === button);
+      console.log('this:', this);
+    }, 1000, { leading: true, trailing: false });
+    
+    // 注意：如果使用箭头函数，this 会被绑定到外层作用域
+    // 错误的写法（箭头函数会丢失 this）：
+    const wrongThrottle = (fn, delay) => {
+      return (...args) => {
+        // 箭头函数的 this 是词法作用域的 this，不会动态绑定
+        fn.apply(this, args);  // 这里的 this 可能不是期望的值
+      }
+    };
+    
+    // 正确的写法（使用普通函数）：
+    const correctThrottle = (fn, delay) => {
+      return function(...args) {
+        // 普通函数的 this 是动态绑定的，取决于调用方式
+        fn.apply(this, args);  // 这里的 this 会正确传递
+      }
+    };
+  </script>
+</body>
+
+</html>
